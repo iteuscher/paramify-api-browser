@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Paramify REST API Documentation",
-    "version": "0.10.0",
+    "version": "0.13.1",
     "description": "This is the REST API documentation for the Paramify application."
   },
   "servers": [
@@ -241,7 +241,7 @@
         ],
         "operationId": "getIssues",
         "summary": "Get issues within a project filterable by query parameters.",
-        "description": "Gets all issues within the project specified by the query parameter `projectId`, and optionally filtered by various parameters.\n\n**Basic Filtering:**\n- **Multiple IDs**: Pass several `id` values to retrieve multiple issues at once\n- **POAM IDs**: Pass several `poamId` values to retrieve multiple issues (requires `projectId`)\n\n**Content Filtering:**\n- **`deviationType`**: Retrieve issues containing deviations of the specified type\n- **`title`**: Retrieve issues whose title contains the provided string (case-insensitive)\n- **`kev`**: Retrieve issues containing CVE IDs present in the Known Exploited Vulnerabilities (KEV) catalog\n- **`cveId`**: Retrieve issues containing the specified CVE identifier (OR logic for multiple CVE IDs)\n- **`asset`**: Retrieve issues with at least one of the provided asset names (case-sensitive, exact match)\n- **`internetReachableVulnerability`**: Filter issues by whether they represent an internet-reachable vulnerability (boolean)\n- **`likelyExploitableVulnerability`**: Filter issues by whether they represent a likely-exploitable vulnerability (boolean)\n\n**Date Range Filtering:**\n\nDate ranges are inclusive. You may provide one side of the date range to get an unbounded range. Date format for all filters: YYYY-MM-DD (e.g., \"2024-01-01\")\n- **Effective Date**: Use `effectiveDateStart` and `effectiveDateEnd` (filters the `createdAt` field returned by the API)\n- **Due Date**: Use `dueDateStart` and `dueDateEnd`\n- **Status Date**: Use `statusDateStart` and `statusDateEnd`\n- **Evaluation Date**: Use `evaluationDateStart` and `evaluationDateEnd`",
+        "description": "Gets all issues within the project specified by the query parameter `projectId`, and optionally filtered by various parameters.\n\n**Basic Filtering:**\n- **Multiple IDs**: Pass several `id` values to retrieve multiple issues at once\n- **POAM IDs**: Pass several `poamId` values to retrieve multiple issues (requires `projectId`)\n\n**Content Filtering:**\n- **`deviationType`**: Retrieve issues containing deviations of the specified type\n- **`title`**: Retrieve issues whose title contains the provided string (case-insensitive)\n- **`kev`**: Retrieve issues containing CVE IDs present in the Known Exploited Vulnerabilities (KEV) catalog\n- **`cveId`**: Retrieve issues containing the specified CVE identifier (OR logic for multiple CVE IDs)\n- **`asset`**: Retrieve issues with at least one of the provided asset names (case-sensitive, exact match)\n- **`internetReachableVulnerability`**: Filter issues by whether they represent an internet-reachable vulnerability (boolean)\n- **`likelyExploitableVulnerability`**: Filter issues by whether they represent a likely-exploitable vulnerability (boolean)\n- **`painRating`**: Retrieve issues with any of the specified PAIN ratings, using `NOT_SET` for issues without one (OR logic for multiple PAIN ratings)\n\n**Date Range Filtering:**\n\nDate ranges are inclusive. You may provide one side of the date range to get an unbounded range. Date format for all filters: YYYY-MM-DD (e.g., \"2024-01-01\")\n- **Effective Date**: Use `effectiveDateStart` and `effectiveDateEnd` (filters the `createdAt` field returned by the API)\n- **Due Date**: Use `dueDateStart` and `dueDateEnd`\n- **Status Date**: Use `statusDateStart` and `statusDateEnd`\n- **Evaluation Date**: Use `evaluationDateStart` and `evaluationDateEnd`",
         "parameters": [
           {
             "in": "query",
@@ -385,6 +385,14 @@
               "type": "boolean"
             },
             "description": "Filter issues by whether they represent a likely-exploitable vulnerability"
+          },
+          {
+            "in": "query",
+            "name": "painRating",
+            "schema": {
+              "$ref": "#/components/schemas/painRatings"
+            },
+            "description": "A PAIN rating, or NOT_SET for issues without a PAIN rating. Can be passed multiple times to filter by multiple PAIN ratings."
           },
           {
             "in": "query",
@@ -537,7 +545,28 @@
                         "enum": [
                           "NIST_CVSS_4_0",
                           "NIST_CVSS_3_1",
+                          "NIST_CVSS_2_0",
                           "MECHANISM_RISK_RATING"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "painRating": {
+                    "description": "The PAIN rating of the issue. Omit or send null to leave it not set.",
+                    "example": "N2",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N0",
+                          "N1",
+                          "N2",
+                          "N3",
+                          "N4",
+                          "N5"
                         ]
                       },
                       {
@@ -648,7 +677,8 @@
                         "type": "string",
                         "enum": [
                           "OPEN",
-                          "CLOSED"
+                          "CLOSED",
+                          "ACCEPTED"
                         ]
                       },
                       {
@@ -695,6 +725,9 @@
                               "COM_SERVICE",
                               "COM_SOFTWARE",
                               "COM_SUBNET",
+                              "COM_SYSTEM",
+                              "COM_USER_CONFIGURED",
+                              "COM_USER_PROVIDED",
                               "PAR_ORGANIZATION",
                               "PAR_PERSON"
                             ]
@@ -848,6 +881,23 @@
                     "anyOf": [
                       {
                         "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "forensicTriageStatus": {
+                    "description": "The issue's Required Forensic Triage status. Rejected unless one of the issue's CVE IDs requires forensic triage in the KEV catalog.",
+                    "example": "IN_PROGRESS",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "NOT_COMPLETE",
+                          "IN_PROGRESS",
+                          "COMPLETED"
+                        ]
                       },
                       {
                         "type": "null"
@@ -1031,6 +1081,9 @@
                                           "COM_SERVICE",
                                           "COM_SOFTWARE",
                                           "COM_SUBNET",
+                                          "COM_SYSTEM",
+                                          "COM_USER_CONFIGURED",
+                                          "COM_USER_PROVIDED",
                                           "PAR_ORGANIZATION",
                                           "PAR_PERSON"
                                         ]
@@ -1287,7 +1340,28 @@
                         "enum": [
                           "NIST_CVSS_4_0",
                           "NIST_CVSS_3_1",
+                          "NIST_CVSS_2_0",
                           "MECHANISM_RISK_RATING"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "painRating": {
+                    "description": "The PAIN rating of the issue. Pass `null` to clear the PAIN rating; omit to leave it unchanged.",
+                    "example": "N2",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "N0",
+                          "N1",
+                          "N2",
+                          "N3",
+                          "N4",
+                          "N5"
                         ]
                       },
                       {
@@ -1382,7 +1456,8 @@
                     "type": "string",
                     "enum": [
                       "OPEN",
-                      "CLOSED"
+                      "CLOSED",
+                      "ACCEPTED"
                     ]
                   },
                   "statusDate": {
@@ -1424,6 +1499,9 @@
                               "COM_SERVICE",
                               "COM_SOFTWARE",
                               "COM_SUBNET",
+                              "COM_SYSTEM",
+                              "COM_USER_CONFIGURED",
+                              "COM_USER_PROVIDED",
                               "PAR_ORGANIZATION",
                               "PAR_PERSON"
                             ]
@@ -1526,6 +1604,16 @@
                     "description": "Whether the issue represents a likely-exploitable vulnerability.",
                     "example": false,
                     "type": "boolean"
+                  },
+                  "forensicTriageStatus": {
+                    "description": "The issue's Required Forensic Triage status. Rejected unless one of the issue's CVE IDs requires forensic triage in the KEV catalog.",
+                    "example": "IN_PROGRESS",
+                    "type": "string",
+                    "enum": [
+                      "NOT_COMPLETE",
+                      "IN_PROGRESS",
+                      "COMPLETED"
+                    ]
                   },
                   "evaluationDate": {
                     "description": "The evaluation date for the issue.",
@@ -1650,6 +1738,9 @@
                                   "COM_SERVICE",
                                   "COM_SOFTWARE",
                                   "COM_SUBNET",
+                                  "COM_SYSTEM",
+                                  "COM_USER_CONFIGURED",
+                                  "COM_USER_PROVIDED",
                                   "PAR_ORGANIZATION",
                                   "PAR_PERSON"
                                 ]
@@ -2011,6 +2102,9 @@
                                 "COM_SERVICE",
                                 "COM_SOFTWARE",
                                 "COM_SUBNET",
+                                "COM_SYSTEM",
+                                "COM_USER_CONFIGURED",
+                                "COM_USER_PROVIDED",
                                 "PAR_ORGANIZATION",
                                 "PAR_PERSON"
                               ]
@@ -2229,6 +2323,9 @@
                             "COM_SERVICE",
                             "COM_SOFTWARE",
                             "COM_SUBNET",
+                            "COM_SYSTEM",
+                            "COM_USER_CONFIGURED",
+                            "COM_USER_PROVIDED",
                             "PAR_ORGANIZATION",
                             "PAR_PERSON"
                           ]
@@ -3553,6 +3650,26 @@
                               }
                             ]
                           },
+                          "whenToApproveArtifactRequest": {
+                            "type": "string",
+                            "enum": [
+                              "MANUAL",
+                              "SUBMISSION_WITH_PASSING_VALIDATORS",
+                              "SUBMISSION"
+                            ],
+                            "description": "When an artifact request on this evidence is approved. MANUAL: a reviewer manually approves it. SUBMISSION_WITH_PASSING_VALIDATORS: it is automatically approved upon submission if all validators pass. SUBMISSION: it is automatically approved upon submission.",
+                            "example": "MANUAL"
+                          },
+                          "whenToCreateAndUpdateProcessArtifactRequest": {
+                            "type": "string",
+                            "enum": [
+                              "UPON_UPLOAD",
+                              "MANUAL",
+                              "APPROVAL"
+                            ],
+                            "description": "When Create & Update Processing runs on artifacts of an artifact request on this evidence. UPON_UPLOAD: automatically after upload. MANUAL: manually at any time after upload. APPROVAL: only after the artifact request is approved.",
+                            "example": "MANUAL"
+                          },
                           "channels": {
                             "type": "array",
                             "items": {
@@ -3568,6 +3685,8 @@
                           "validators",
                           "artifactCount",
                           "frequency",
+                          "whenToApproveArtifactRequest",
+                          "whenToCreateAndUpdateProcessArtifactRequest",
                           "channels"
                         ],
                         "additionalProperties": false
@@ -3706,6 +3825,26 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "whenToApproveArtifactRequest": {
+                    "description": "When an artifact request on this evidence is approved. MANUAL: a reviewer manually approves it. SUBMISSION_WITH_PASSING_VALIDATORS: it is automatically approved upon submission if all validators pass. SUBMISSION: it is automatically approved upon submission.",
+                    "example": "MANUAL",
+                    "type": "string",
+                    "enum": [
+                      "MANUAL",
+                      "SUBMISSION_WITH_PASSING_VALIDATORS",
+                      "SUBMISSION"
+                    ]
+                  },
+                  "whenToCreateAndUpdateProcessArtifactRequest": {
+                    "description": "When Create & Update Processing runs on artifacts of an artifact request on this evidence. UPON_UPLOAD: automatically after upload. MANUAL: manually at any time after upload. APPROVAL: only after the artifact request is approved.",
+                    "example": "MANUAL",
+                    "type": "string",
+                    "enum": [
+                      "UPON_UPLOAD",
+                      "MANUAL",
+                      "APPROVAL"
+                    ]
                   }
                 },
                 "required": [
@@ -3809,6 +3948,26 @@
                         }
                       ]
                     },
+                    "whenToApproveArtifactRequest": {
+                      "type": "string",
+                      "enum": [
+                        "MANUAL",
+                        "SUBMISSION_WITH_PASSING_VALIDATORS",
+                        "SUBMISSION"
+                      ],
+                      "description": "When an artifact request on this evidence is approved. MANUAL: a reviewer manually approves it. SUBMISSION_WITH_PASSING_VALIDATORS: it is automatically approved upon submission if all validators pass. SUBMISSION: it is automatically approved upon submission.",
+                      "example": "MANUAL"
+                    },
+                    "whenToCreateAndUpdateProcessArtifactRequest": {
+                      "type": "string",
+                      "enum": [
+                        "UPON_UPLOAD",
+                        "MANUAL",
+                        "APPROVAL"
+                      ],
+                      "description": "When Create & Update Processing runs on artifacts of an artifact request on this evidence. UPON_UPLOAD: automatically after upload. MANUAL: manually at any time after upload. APPROVAL: only after the artifact request is approved.",
+                      "example": "MANUAL"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -3824,6 +3983,8 @@
                     "validators",
                     "artifactCount",
                     "frequency",
+                    "whenToApproveArtifactRequest",
+                    "whenToCreateAndUpdateProcessArtifactRequest",
                     "channels"
                   ],
                   "additionalProperties": false
@@ -3973,6 +4134,26 @@
                         }
                       ]
                     },
+                    "whenToApproveArtifactRequest": {
+                      "type": "string",
+                      "enum": [
+                        "MANUAL",
+                        "SUBMISSION_WITH_PASSING_VALIDATORS",
+                        "SUBMISSION"
+                      ],
+                      "description": "When an artifact request on this evidence is approved. MANUAL: a reviewer manually approves it. SUBMISSION_WITH_PASSING_VALIDATORS: it is automatically approved upon submission if all validators pass. SUBMISSION: it is automatically approved upon submission.",
+                      "example": "MANUAL"
+                    },
+                    "whenToCreateAndUpdateProcessArtifactRequest": {
+                      "type": "string",
+                      "enum": [
+                        "UPON_UPLOAD",
+                        "MANUAL",
+                        "APPROVAL"
+                      ],
+                      "description": "When Create & Update Processing runs on artifacts of an artifact request on this evidence. UPON_UPLOAD: automatically after upload. MANUAL: manually at any time after upload. APPROVAL: only after the artifact request is approved.",
+                      "example": "MANUAL"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -3988,6 +4169,8 @@
                     "validators",
                     "artifactCount",
                     "frequency",
+                    "whenToApproveArtifactRequest",
+                    "whenToCreateAndUpdateProcessArtifactRequest",
                     "channels"
                   ],
                   "additionalProperties": false,
@@ -4110,6 +4293,26 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "whenToApproveArtifactRequest": {
+                    "description": "When an artifact request on this evidence is approved. MANUAL: a reviewer manually approves it. SUBMISSION_WITH_PASSING_VALIDATORS: it is automatically approved upon submission if all validators pass. SUBMISSION: it is automatically approved upon submission.",
+                    "example": "MANUAL",
+                    "type": "string",
+                    "enum": [
+                      "MANUAL",
+                      "SUBMISSION_WITH_PASSING_VALIDATORS",
+                      "SUBMISSION"
+                    ]
+                  },
+                  "whenToCreateAndUpdateProcessArtifactRequest": {
+                    "description": "When Create & Update Processing runs on artifacts of an artifact request on this evidence. UPON_UPLOAD: automatically after upload. MANUAL: manually at any time after upload. APPROVAL: only after the artifact request is approved.",
+                    "example": "MANUAL",
+                    "type": "string",
+                    "enum": [
+                      "UPON_UPLOAD",
+                      "MANUAL",
+                      "APPROVAL"
+                    ]
                   }
                 }
               }
@@ -4210,6 +4413,26 @@
                         }
                       ]
                     },
+                    "whenToApproveArtifactRequest": {
+                      "type": "string",
+                      "enum": [
+                        "MANUAL",
+                        "SUBMISSION_WITH_PASSING_VALIDATORS",
+                        "SUBMISSION"
+                      ],
+                      "description": "When an artifact request on this evidence is approved. MANUAL: a reviewer manually approves it. SUBMISSION_WITH_PASSING_VALIDATORS: it is automatically approved upon submission if all validators pass. SUBMISSION: it is automatically approved upon submission.",
+                      "example": "MANUAL"
+                    },
+                    "whenToCreateAndUpdateProcessArtifactRequest": {
+                      "type": "string",
+                      "enum": [
+                        "UPON_UPLOAD",
+                        "MANUAL",
+                        "APPROVAL"
+                      ],
+                      "description": "When Create & Update Processing runs on artifacts of an artifact request on this evidence. UPON_UPLOAD: automatically after upload. MANUAL: manually at any time after upload. APPROVAL: only after the artifact request is approved.",
+                      "example": "MANUAL"
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -4225,6 +4448,8 @@
                     "validators",
                     "artifactCount",
                     "frequency",
+                    "whenToApproveArtifactRequest",
+                    "whenToCreateAndUpdateProcessArtifactRequest",
                     "channels"
                   ],
                   "additionalProperties": false,
@@ -4693,7 +4918,7 @@
                   "effectiveDate": {
                     "description": "The date when this URL artifact was effective or relevant. This represents when the content at the URL was valid or applicable. If not provided, defaults to the current date.",
                     "example": "2023-01-01T00:00:00.000Z",
-                    "default": "2026-10-01T01:27:30.521Z",
+                    "default": "2026-10-21T23:34:15.976Z",
                     "anyOf": [
                       {
                         "type": "string"
@@ -5056,6 +5281,329 @@
         "responses": {
           "204": {
             "description": "204 No Content"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "501": {
+            "$ref": "#/components/responses/NotImplemented"
+          }
+        }
+      }
+    },
+    "/artifact-requests": {
+      "get": {
+        "tags": [
+          "Artifact Requests"
+        ],
+        "operationId": "getArtifactRequests",
+        "summary": "Get all artifact requests",
+        "description": "Returns a page of artifact requests from your workspace, sorted by due date and then by reference id (both ascending), optionally filtered by evidence, status, and whether they are in the current period. For example, use `evidenceId`, `status=OPEN`, and `current=true` to find the open artifact request(s) of an evidence for the current period. Use `page` and `pageSize` (at most 100) to move through the results; `pagination.totalPages` gives the number of pages.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "evidenceId",
+            "schema": {
+              "description": "Only return artifact requests on the evidence with this id",
+              "example": "a033d3c7-4b0a-4404-9131-99745694c1da",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "description": "Only return artifact requests on the evidence with this id"
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "description": "Only return artifact requests with this status",
+              "example": "OPEN",
+              "type": "string",
+              "enum": [
+                "OPEN",
+                "SUBMITTED",
+                "REJECTED",
+                "APPROVED"
+              ]
+            },
+            "description": "Only return artifact requests with this status"
+          },
+          {
+            "in": "query",
+            "name": "current",
+            "schema": {
+              "description": "true: only return artifact requests in the current period (the requested date is on or before today and the due date is on or after today, in the workspace timezone). false: only return artifact requests that are not in the current period.",
+              "example": true,
+              "type": "string"
+            },
+            "description": "true: only return artifact requests in the current period (the requested date is on or before today and the due date is on or after today, in the workspace timezone). false: only return artifact requests that are not in the current period."
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "default": 1,
+              "description": "The page number to return, starting at 1. Defaults to 1 when not provided. A page after the last page returns an empty list.",
+              "example": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "description": "The page number to return, starting at 1. Defaults to 1 when not provided. A page after the last page returns an empty list."
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "default": 100,
+              "description": "The maximum number of artifact requests on each page. Must be between 1 and 100. Defaults to 100 when not provided.",
+              "example": 100,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "description": "The maximum number of artifact requests on each page. Must be between 1 and 100. Defaults to 100 when not provided."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 Ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactRequestArrayResponseObject"
+                }
+              }
+            },
+            "links": {
+              "getArtifactRequests": {
+                "$ref": "#/components/links/getArtifactRequests"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "501": {
+            "$ref": "#/components/responses/NotImplemented"
+          }
+        }
+      }
+    },
+    "/artifact-requests/{artifactRequestId}": {
+      "get": {
+        "tags": [
+          "Artifact Requests"
+        ],
+        "operationId": "getArtifactRequestById",
+        "summary": "Get an artifact request by ID",
+        "description": "Retrieves a specific artifact request by its internal ID (UUID).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifactRequestId",
+            "schema": {
+              "$ref": "#/components/schemas/artifactRequestId"
+            },
+            "required": true,
+            "description": "An id that represents an artifact request within the Paramify application."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 Ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactRequestResponseObject"
+                }
+              }
+            },
+            "links": {
+              "getArtifactRequestById": {
+                "$ref": "#/components/links/getArtifactRequestById"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "501": {
+            "$ref": "#/components/responses/NotImplemented"
+          }
+        }
+      }
+    },
+    "/artifact-requests/{artifactRequestId}/artifacts/upload": {
+      "post": {
+        "tags": [
+          "Artifact Requests"
+        ],
+        "operationId": "uploadArtifactToArtifactRequest",
+        "summary": "Upload a new file artifact to the specified artifact request",
+        "description": "Uploads a file as an artifact to the specified artifact request. The artifact is attached to the evidence and the channel (queue) of the artifact request, so you cannot set them. You can upload only while the artifact request is `OPEN` or `REJECTED`; other statuses return `409 Conflict`. The artifact is processed as configured on the evidence of the artifact request. Maximum file size: 10 GB.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifactRequestId",
+            "schema": {
+              "$ref": "#/components/schemas/artifactRequestId"
+            },
+            "required": true,
+            "description": "An id that represents an artifact request within the Paramify application."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "encoding": {
+                "artifact": {
+                  "contentType": "application/json"
+                },
+                "file": {
+                  "contentType": "application/octet-stream"
+                }
+              },
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The file to be uploaded as an artifact. Any file type is supported. The original filename will be preserved and used as the default title if no title is specified in the metadata.\n\n**IMPORTANT**: Filenames containing certain special characters may cause upload errors. URL-encode your filename to avoid issues -- it will be decoded automatically."
+                  },
+                  "artifact": {
+                    "$ref": "#/components/schemas/UploadArtifactRequestArtifactSchema"
+                  }
+                },
+                "required": [
+                  "file",
+                  "artifact"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "200 Ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactResponse"
+                }
+              }
+            },
+            "links": {
+              "uploadArtifactToArtifactRequest": {
+                "$ref": "#/components/links/uploadArtifactToArtifactRequest"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "501": {
+            "$ref": "#/components/responses/NotImplemented"
+          }
+        }
+      }
+    },
+    "/artifact-requests/{artifactRequestId}/submit": {
+      "post": {
+        "tags": [
+          "Artifact Requests"
+        ],
+        "operationId": "submitArtifactRequest",
+        "summary": "Submit the specified artifact request",
+        "description": "Submits the artifact request for approval and returns the updated artifact request. You can submit only while the artifact request is `OPEN` or `REJECTED` and it has at least one artifact; otherwise the request returns `409 Conflict`. The artifact request is approved and its artifacts are processed as configured by `whenToApprove` and `whenToCreateAndUpdateProcess`.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "artifactRequestId",
+            "schema": {
+              "$ref": "#/components/schemas/artifactRequestId"
+            },
+            "required": true,
+            "description": "An id that represents an artifact request within the Paramify application."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "200 Ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactRequestResponseObject"
+                }
+              }
+            },
+            "links": {
+              "submitArtifactRequest": {
+                "$ref": "#/components/links/submitArtifactRequest"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -9828,6 +10376,7 @@
                 "CONTACT",
                 "USER",
                 "WORKSPACE",
+                "TRUST_CENTER",
                 "IMPORT",
                 "ISSUE",
                 "TASK",
@@ -9865,7 +10414,10 @@
                 "PIPELINE_JOB",
                 "ARTIFACT",
                 "CUSTOM_TAG",
-                "AUDIT_ASSESSMENT"
+                "AUDIT_ASSESSMENT",
+                "REPORTABLE_CHANGE",
+                "REPORTABLE_INCIDENT",
+                "DOCUMENT_ROBOT_FILE_REVISION"
               ]
             },
             "description": "Filter by the type of entity the activity targeted."
@@ -10056,7 +10608,8 @@
           "FALSE_POSITIVE",
           "OPERATIONAL_REQUIREMENT",
           "RISK_ADJUSTMENT",
-          "VENDOR_DEPENDENCY"
+          "VENDOR_DEPENDENCY",
+          "ACCEPTED_VULNERABILITY"
         ]
       },
       "effectiveDateStart": {
@@ -10113,6 +10666,27 @@
           "type": "string"
         }
       },
+      "painRatings": {
+        "description": "A PAIN rating, or NOT_SET for issues without a PAIN rating. Can be passed multiple times to filter by multiple PAIN ratings.",
+        "example": [
+          "N4",
+          "N5",
+          "NOT_SET"
+        ],
+        "type": "array",
+        "items": {
+          "type": "string",
+          "enum": [
+            "N0",
+            "N1",
+            "N2",
+            "N3",
+            "N4",
+            "N5",
+            "NOT_SET"
+          ]
+        }
+      },
       "IssueObservationTypes": {
         "type": "string",
         "enum": [
@@ -10131,7 +10705,8 @@
           "FALSE_POSITIVE",
           "OPERATIONAL_REQUIREMENT",
           "RISK_ADJUSTMENT",
-          "VENDOR_DEPENDENCY"
+          "VENDOR_DEPENDENCY",
+          "ACCEPTED_VULNERABILITY"
         ],
         "description": "Deviation observation types",
         "example": "VENDOR_DEPENDENCY"
@@ -10286,6 +10861,36 @@
           }
         },
         "description": "Schema for creating new file artifacts. All fields are optional - you can upload a file with minimal metadata and enhance it later."
+      },
+      "artifactRequestId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+        "description": "An id that represents an artifact request within the Paramify application.",
+        "example": "123e4567-e89b-12d3-a456-426614174000"
+      },
+      "UploadArtifactRequestArtifactSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "description": "A descriptive title for the artifact. If not provided, the original filename will be used as the title.",
+            "example": "Q1 2024 Vulnerability Assessment Report",
+            "type": "string"
+          },
+          "note": {
+            "description": "Additional notes or comments about the artifact. Use this field to provide context, explanations, or any relevant information about the artifact.",
+            "example": "This report contains the results of the quarterly vulnerability scan conducted on our production infrastructure.",
+            "type": "string"
+          },
+          "effectiveDate": {
+            "description": "The date when this artifact was effective or relevant, as `YYYY-MM-DD`. This may differ from the upload date and represents when the data or document was actually valid. If not provided, defaults to the current date in the workspace's timezone.",
+            "example": "2022-01-01",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "description": "Metadata for the artifact being uploaded to the artifact request. All fields are optional. The evidence and the channel (queue) of the artifact come from the artifact request."
       },
       "assessmentId": {
         "type": "string",
@@ -11700,7 +12305,7 @@
             "example": "HIGH"
           },
           "numericRiskRating": {
-            "description": "The numeric risk rating of the issue. Null when the issue has no score, which can also happen when originalLevelSource is set but the source published no score for it. How to read it depends on originalLevelSource: NIST_CVSS_4_0 and NIST_CVSS_3_1 ratings are CVSS base scores (0-10), and MECHANISM_RISK_RATING ratings are on the scale the file intake preset configures, so no single scale can be assumed.",
+            "description": "The numeric risk rating of the issue. Null when the issue has no score, which can also happen when originalLevelSource is set but the source published no score for it. How to read it depends on originalLevelSource: NIST_CVSS_4_0, NIST_CVSS_3_1, and NIST_CVSS_2_0 ratings are CVSS base scores (0-10), and MECHANISM_RISK_RATING ratings are on the scale the file intake preset configures, so no single scale can be assumed.",
             "example": 8.1,
             "anyOf": [
               {
@@ -11720,6 +12325,7 @@
                 "enum": [
                   "NIST_CVSS_4_0",
                   "NIST_CVSS_3_1",
+                  "NIST_CVSS_2_0",
                   "MECHANISM_RISK_RATING"
                 ]
               },
@@ -11727,6 +12333,26 @@
                 "type": "null"
               }
             ]
+          },
+          "painRating": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "N0",
+                  "N1",
+                  "N2",
+                  "N3",
+                  "N4",
+                  "N5"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The PAIN rating of the issue. Null when the PAIN rating is not set.",
+            "example": "N2"
           },
           "pointOfContact": {
             "description": "The point of contact for the issue, falling back to the issue owner when no point of contact is set",
@@ -11837,7 +12463,8 @@
                 "type": "string",
                 "enum": [
                   "OPEN",
-                  "CLOSED"
+                  "CLOSED",
+                  "ACCEPTED"
                 ]
               },
               {
@@ -12006,6 +12633,23 @@
               }
             ]
           },
+          "forensicTriageStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "NOT_COMPLETE",
+                  "IN_PROGRESS",
+                  "COMPLETED"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The issue's Required Forensic Triage status. Null when none of its CVE IDs requires forensic triage in the KEV catalog.",
+            "example": "IN_PROGRESS"
+          },
           "evaluationDate": {
             "description": "The evaluation date for the issue.",
             "example": "2022-01-01T00:00:00.000Z",
@@ -12165,8 +12809,10 @@
           "poamId",
           "level",
           "originalLevel",
+          "painRating",
           "type",
           "createdAt",
+          "forensicTriageStatus",
           "customTags"
         ],
         "additionalProperties": false,
@@ -12396,6 +13042,9 @@
                     "COM_SERVICE",
                     "COM_SOFTWARE",
                     "COM_SUBNET",
+                    "COM_SYSTEM",
+                    "COM_USER_CONFIGURED",
+                    "COM_USER_PROVIDED",
                     "PAR_ORGANIZATION",
                     "PAR_PERSON"
                   ]
@@ -12758,6 +13407,161 @@
         ],
         "additionalProperties": false,
         "description": "Complete artifact object containing all metadata, file information, and creation details. Artifacts can be either uploaded files or URL references."
+      },
+      "ArtifactRequestArrayResponseObject": {
+        "type": "object",
+        "properties": {
+          "artifactRequests": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ArtifactRequestResponseObject"
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The page number of this response, starting at 1",
+                "example": 1
+              },
+              "pageSize": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The maximum number of artifact requests on each page",
+                "example": 100
+              },
+              "totalCount": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The total number of artifact requests that match the filters",
+                "example": 137
+              },
+              "totalPages": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "The total number of pages for the filters and the page size",
+                "example": 2
+              }
+            },
+            "required": [
+              "page",
+              "pageSize",
+              "totalCount",
+              "totalPages"
+            ],
+            "additionalProperties": false,
+            "description": "The pagination information for the artifact requests."
+          }
+        },
+        "required": [
+          "artifactRequests",
+          "pagination"
+        ],
+        "additionalProperties": false,
+        "description": "An object containing a page of artifact requests, sorted by due date and then by reference id (both ascending)."
+      },
+      "ArtifactRequestResponseObject": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "A uuid that uniquely identifies an individual artifact request within Paramify",
+            "example": "e3977e3e-0b77-4e78-81de-f90e3e37e43c"
+          },
+          "referenceId": {
+            "type": "string",
+            "description": "The human readable identifier of the artifact request, unique in the workspace",
+            "example": "ART-REQ-2024-01"
+          },
+          "requestedDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The date the artifact request was requested (YYYY-MM-DD)",
+            "example": "2024-01-01"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The date the artifact request is due (YYYY-MM-DD)",
+            "example": "2024-03-31"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "SUBMITTED",
+              "REJECTED",
+              "APPROVED"
+            ],
+            "description": "The current status of the artifact request. OPEN: artifacts can be uploaded and it can be submitted. SUBMITTED: waiting for approval or rejection. REJECTED: artifacts can be uploaded and it can be submitted again. APPROVED: done.",
+            "example": "OPEN"
+          },
+          "channelId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The id of the channel (queue) this artifact request is on",
+            "example": "a033d3c7-4b0a-4404-9131-99745694c1da"
+          },
+          "evidenceId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The id of the evidence this artifact request is on",
+            "example": "a033d3c7-4b0a-4404-9131-99745694c1da"
+          },
+          "artifactCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The number of artifacts on this artifact request",
+            "example": 2
+          },
+          "whenToApprove": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "SUBMISSION_WITH_PASSING_VALIDATORS",
+              "SUBMISSION"
+            ],
+            "description": "When this artifact request is approved. MANUAL: a reviewer manually approves it. SUBMISSION_WITH_PASSING_VALIDATORS: it is automatically approved upon submission if all validators pass. SUBMISSION: it is automatically approved upon submission.",
+            "example": "MANUAL"
+          },
+          "whenToCreateAndUpdateProcess": {
+            "type": "string",
+            "enum": [
+              "UPON_UPLOAD",
+              "MANUAL",
+              "APPROVAL"
+            ],
+            "description": "When Create & Update Processing runs on artifacts of this artifact request. UPON_UPLOAD: automatically after upload. MANUAL: manually at any time after upload. APPROVAL: only after the artifact request is approved.",
+            "example": "MANUAL"
+          }
+        },
+        "required": [
+          "id",
+          "referenceId",
+          "requestedDate",
+          "dueDate",
+          "status",
+          "channelId",
+          "evidenceId",
+          "artifactCount",
+          "whenToApprove",
+          "whenToCreateAndUpdateProcess"
+        ],
+        "additionalProperties": false,
+        "description": "An object containing information about an artifact request."
       },
       "AssessmentResponseObject": {
         "type": "object",
@@ -14374,6 +15178,7 @@
                   "CONTACT",
                   "USER",
                   "WORKSPACE",
+                  "TRUST_CENTER",
                   "IMPORT",
                   "ISSUE",
                   "TASK",
@@ -14411,7 +15216,10 @@
                   "PIPELINE_JOB",
                   "ARTIFACT",
                   "CUSTOM_TAG",
-                  "AUDIT_ASSESSMENT"
+                  "AUDIT_ASSESSMENT",
+                  "REPORTABLE_CHANGE",
+                  "REPORTABLE_INCIDENT",
+                  "DOCUMENT_ROBOT_FILE_REVISION"
                 ],
                 "description": "The type of entity the activity targeted.",
                 "example": "ISSUE"
@@ -14881,6 +15689,34 @@
         "description": "The `id` value of the artifact returned can be used as the `artifactId` parameter in the `artifacts` route.",
         "parameters": {
           "artifactId": "$response.body#/id"
+        }
+      },
+      "getArtifactRequests": {
+        "operationId": "getArtifactRequests",
+        "description": "The `id` value of the artifact request(s) returned can be used as the `artifactRequestId` parameter in the `artifact-requests` route.",
+        "parameters": {
+          "artifactRequestId": "$response.body#/artifactRequests/0/id"
+        }
+      },
+      "getArtifactRequestById": {
+        "operationId": "getArtifactRequestById",
+        "description": "The `id` value of the artifact request returned can be used as the `artifactRequestId` parameter in the `artifact-requests` route.",
+        "parameters": {
+          "artifactRequestId": "$response.body#/id"
+        }
+      },
+      "uploadArtifactToArtifactRequest": {
+        "operationId": "uploadArtifactToArtifactRequest",
+        "description": "The `id` value of the artifact returned can be used as the `artifactId` parameter in the `artifacts` route.",
+        "parameters": {
+          "artifactId": "$response.body#/id"
+        }
+      },
+      "submitArtifactRequest": {
+        "operationId": "submitArtifactRequest",
+        "description": "The `id` value of the artifact request returned can be used as the `artifactRequestId` parameter in the `artifact-requests` route.",
+        "parameters": {
+          "artifactRequestId": "$response.body#/id"
         }
       },
       "getAssessments": {
